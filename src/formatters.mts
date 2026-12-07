@@ -1,113 +1,125 @@
-// Часть 4 (урок 4). Оформление: функция для текущей погоды, абстрактный класс и наследники для прогноза.
+
 import { ART_WIDTH, WEATHER_ART } from "./art.mts";
 import { cityLabel, summarize } from "./forecast.mts";
-import type { City, CityForecast, CurrentWeather, DayForecast, TemperatureUnit } from "./types.mts";
-import { conditionIcon, formatPrecipitation, formatTemperature, formatWind } from "./units.mts";
+import type {
+  City,
+  CityForecast,
+  CurrentWeather,
+  DayForecast,
+  TemperatureUnit,
+} from "./types.mts";
+import {
+  conditionIcon,
+  formatPrecipitation,
+  formatTemperature,
+  formatWind,
+} from "./units.mts";
 
-/**
- * Одна строка о погоде сейчас:
- *   «значок температура (ощущается …), описание, ветер …, влажность … %»
- *
- * formatCurrent({ temperature: 4.2, feelsLike: 1.6, humidity: 87, windSpeed: 4.2, windDegrees: 300,
- *                 conditionId: 804, description: "пасмурно", precipitation: 0 })
- * // "☁ +4 °C (ощущается +2 °C), пасмурно, ветер 4 м/с, СЗ, влажность 87 %"
- *
- * Если за последний час были осадки (precipitation > 0), в конец добавляется
- * «, осадки за час: 0.6 мм». Всё собирается из функций части 1.
- */
-export function formatCurrent(current: CurrentWeather, unit: TemperatureUnit = "celsius"): string {
-  throw new Error("Не реализовано: formatCurrent");
+export function formatCurrent(
+  current: CurrentWeather,
+  unit: TemperatureUnit = "celsius",
+): string[] {
+  const lines = [
+    `${conditionIcon(current.conditionId)} ${formatTemperature(current.temperature, unit)} (ощущается как ${formatTemperature(current.feelsLike, unit)})`,
+    current.description,
+    `Ветер: ${formatWind(current.windSpeed, current.windDegrees)}`,
+    `Влажность: ${current.humidity}%`,
+  ];
+
+  if (current.precipitation > 0) {
+    lines.push(`Осадки: ${formatPrecipitation(current.precipitation)}`);
+  }
+
+  return lines;
 }
 
-/**
- * Картинка из WEATHER_ART по коду погоды. Группы те же, что в conditionIcon:
- *
- *   200…299 → storm      600…699 → snow       800      → clear
- *   300…399 → drizzle    700…799 → fog        801…899  → clouds
- *   500…599 → rain       всё прочее → unknown
- *
- * weatherArt(800) // WEATHER_ART.clear
- */
 export function weatherArt(id: number): readonly string[] {
-  throw new Error("Не реализовано: weatherArt");
+  if (id >= 200 && id < 300) return WEATHER_ART.storm;
+  if (id >= 300 && id < 400) return WEATHER_ART.drizzle;
+  if (id >= 500 && id < 600) return WEATHER_ART.rain;
+  if (id >= 600 && id < 700) return WEATHER_ART.snow;
+  if (id >= 700 && id < 800) return WEATHER_ART.fog;
+  if (id === 800) return WEATHER_ART.clear;
+  if (id >= 801 && id < 900) return WEATHER_ART.clouds;
+
+  return WEATHER_ART.unknown;
 }
 
-/**
- * Ставит текст справа от картинки. Строка результата номер i:
- *   строка картинки, дополненная пробелами до ART_WIDTH, два пробела, строка текста.
- * Строк столько, сколько в более длинном из двух массивов; недостающая строка
- * считается пустой. Пробелы в конце каждой строки убираются (trimEnd).
- *
- * besideArt([" /\\", "/__\\"], ["Дом"])
- * // " /\\            Дом\n/__\\"
- */
-export function besideArt(art: readonly string[], lines: readonly string[]): string {
-  throw new Error("Не реализовано: besideArt");
+export function besideArt(
+  art: readonly string[],
+  lines: readonly string[],
+): string[] {
+  const count = Math.max(art.length, lines.length);
+  const result: string[] = [];
+
+  for (let i = 0; i < count; i++) {
+    const pictureLine = art[i] ?? "";
+    const textLine = lines[i] ?? "";
+
+    result.push(
+      `${pictureLine.padEnd(ART_WIDTH)}  ${textLine}`.trimEnd(),
+    );
+  }
+
+  return result;
 }
 
-/**
- * Карточка погоды сейчас: картинка (weatherArt), а справа строки:
- *
- *   Казань, RU                      — cityLabel
- *   +4 °C (ощущается +2 °C)
- *   пасмурно                        — description
- *   ветер 4 м/с, СЗ
- *   влажность 87 %
- *   осадки за час: 0.6 мм           — только если precipitation > 0
- */
-export function formatCard(city: City, current: CurrentWeather, unit: TemperatureUnit = "celsius"): string {
-  throw new Error("Не реализовано: formatCard");
+export function formatCard(
+  city: City,
+  current: CurrentWeather,
+  unit: TemperatureUnit = "celsius",
+): string[] {
+  return besideArt(
+    weatherArt(current.conditionId),
+    [cityLabel(city), ...formatCurrent(current, unit)],
+  );
 }
 
-/**
- * Общий каркас для прогноза: заголовок с названием города, затем по строке
- * на каждый день. Как именно выглядит строка дня, решают наследники.
- */
 export abstract class ForecastFormatter {
   constructor(protected readonly unit: TemperatureUnit = "celsius") {}
 
-  /** Строка для одного дня. */
   protected abstract formatDay(day: DayForecast): string;
 
-  /**
-   * Текст прогноза: первая строка — cityLabel(city), дальше по строке
-   * formatDay на каждый день. Строки соединяются через "\n".
-   */
-  format(forecast: CityForecast): string {
-    throw new Error("Не реализовано: ForecastFormatter.format");
+  format(forecast: CityForecast): string[] {
+    return [
+      cityLabel(forecast.city),
+      ...forecast.days.map((day) => this.formatDay(day)),
+    ];
   }
 }
 
-/**
- * Краткий вид. Строка дня: «ММ-ДД  мин … макс  описание» (между частями
- * по два пробела; дата без года — date.slice(5)).
- *
- *   Москва, RU
- *   11-14  +1 °C … +5 °C  дождь
- *   11-15  +1 °C … +3 °C  пасмурно
- */
 export class CompactFormatter extends ForecastFormatter {
   protected formatDay(day: DayForecast): string {
-    throw new Error("Не реализовано: CompactFormatter.formatDay");
+    const date = day.date.slice(5);
+    const min = formatTemperature(day.min, this.unit);
+    const max = formatTemperature(day.max, this.unit);
+
+    return `${date}  ${min} … ${max}  ${day.description}`;
   }
 }
 
-/**
- * Подробный вид. Строка дня: «ГГГГ-ММ-ДД: описание, мин … макс, осадки: …».
- * После всех дней — строка сводки (если дней нет, сводки тоже нет).
- *
- *   Москва, RU
- *   2026-11-14: дождь, +1 °C … +5 °C, осадки: 5 мм
- *   2026-11-15: пасмурно, +1 °C … +3 °C, осадки: без осадков
- *   Итого: от +1 °C до +5 °C, осадки: 5 мм, дождливых дней: 1, теплее всего 11-14
- */
+
 export class DetailedFormatter extends ForecastFormatter {
   protected formatDay(day: DayForecast): string {
-    throw new Error("Не реализовано: DetailedFormatter.formatDay");
+    const min = formatTemperature(day.min, this.unit);
+    const max = formatTemperature(day.max, this.unit);
+    const precipitation = formatPrecipitation(day.precipitation);
+
+    return `${day.date}: ${day.description}, ${min} … ${max}, осадки: ${precipitation}`;
   }
 
-  /** Вызывает родительский format через super и дописывает строку «Итого». */
-  override format(forecast: CityForecast): string {
-    throw new Error("Не реализовано: DetailedFormatter.format");
+  override format(forecast: CityForecast): string[] {
+    const lines = super.format(forecast);
+    const summary = summarize(forecast.days);
+
+    if (summary) {
+      lines.push(
+        `Итого: минимум ${formatTemperature(summary.min, this.unit)}, максимум ${formatTemperature(summary.max, this.unit)}`,
+        `Осадки всего: ${formatPrecipitation(summary.totalPrecipitation)}, дождливых дней: ${summary.rainyDays}`,
+        `Самый тёплый день: ${summary.warmestDate}`,
+      );
+    }
+
+    return lines;
   }
 }
