@@ -47,7 +47,8 @@ export async function fetchJson(url: URL): Promise<unknown> {
 
   if (!response.ok) {
     throw new HttpError(
-      `HTTP ${response.status}: ${url.origin + url.pathname}`
+      response.status,
+      url.origin + url.pathname
     );
   }
 
